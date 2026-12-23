@@ -7,21 +7,26 @@ Minimal Zig template, hooks via [prek](https://prek.j178.dev).
 ```
 src/root.zig    library module
 src/main.zig    executable
-tools/          build helpers (coverage check)
+tests/          property and fuzz tests of the public API
+tools/          build helpers (coverage, fuzz and mutation gates)
 ```
 
 ```sh
 prek install                         # install pre-commit + pre-push hooks
 zig build run
-zig build test
+zig build test                       # unit, property and fuzz (corpus only) tests
+zig build check                      # compile everything without running it
 zig build -Doptimize=fast            # stripped, full LTO (no LTO on macOS)
 zig build coverage                   # kcov → zig-out/coverage/index.html, fails below 80%
+zig build fuzz                       # bounded fuzzing (see below)
+zig build mutation                   # mutation testing (see below)
 prek run -a                          # pre-commit hooks
 prek run -a --hook-stage pre-push    # pre-push hooks
 ```
 
 - pre-commit: `zig fmt`, `zig build`
 - pre-push: `zig build test coverage` (tests + coverage gate)
+- manual and weekly in CI (`.github/workflows/mutation.yml`): `zig build mutation`, `zig build fuzz`
 
 Opinionated defaults: native CPU target, release builds are stripped and use full LTO, except on macOS: Zig's LTO needs LLD, which cannot link Mach-O.
 
@@ -49,6 +54,43 @@ requires Linux; building and running tests also work on macOS.
 ## Coverage
 
 [kcov](https://github.com/SimonKagstrom/kcov) (`nix shell nixpkgs#kcov`, `apt install kcov`) runs on pre-push and in CI. Coverage of `src/` (library tests) fails below 80% lines; override with `zig build coverage -Dcoverage-min=90`. The check is `tools/coverage_check.zig`, reading kcov's `coverage.json`.
+
+## Property-based testing
+
+[Minish](https://github.com/CogitatorTech/minish) generates inputs and shrinks failures to a minimal case; see `tests/greet.zig`. It runs with `zig build test` and is linked only into that test binary.
+
+```zig
+fn sortIsIdempotent(xs: []const i32) !void { ... }
+
+test sortIsIdempotent {
+    const lists = minish.gen.list(i32, minish.gen.int(i32), 0, 50);
+    try minish.check(std.testing.allocator, lists, sortIsIdempotent, .{});
+}
+```
+
+Replay a failure by passing the printed seed: `.{ .seed = ... }`. Minish reports success on stderr, so Zig prints `OK. 100 tests passed.` followed by a `failed command:` line even when the tests pass; trust the exit code.
+
+## Fuzzing
+
+Zig's built-in coverage-guided fuzzer (`std.testing.fuzz`); see `fuzzGreet` in `tests/greet.zig`. `zig build test` only replays the listed corpus.
+
+```sh
+zig build fuzz                       # 100K inputs per fuzz test, fails on a crash
+zig build fuzz -Dfuzz-limit=1M
+zig build test --fuzz                # until stopped, with a web UI
+```
+
+A failing input is saved to `.zig-cache/f/crash`. Copy it into `tests/` and add `@embedFile("<file>")` to the test's `.corpus` so that `zig build test` always replays it. `zig build test --fuzz=<limit>` exits 0 even after a crash (Zig 0.17.1), so use `zig build fuzz` in scripts.
+
+## Mutation testing
+
+No maintained Zig mutation tool was found, so `tools/mutation.zig` is a small one. It changes `src/` one place at a time in a copy under `.zig-cache/mutation`, and fails if `zig build test` still passes:
+
+```sh
+prek run --hook-stage manual zig-mutation --all-files
+```
+
+It swaps comparison, arithmetic and boolean operators, alters strings, empties `void` functions and makes `bool` functions constant. It skips `src/main.zig`, `test` blocks and lines containing `mutation: skip` (for mutants that do not change behavior). Mutants that do not compile are counted as unviable, not killed. Every mutant is a rebuild, so run time grows with `src/`.
 
 ## Profile-guided optimization
 

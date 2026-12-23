@@ -31,11 +31,60 @@ pub fn build(b: *std.Build) void {
     run_cmd.addPassthruArgs();
     b.step("run", "Run the app").dependOn(&run_cmd.step);
 
-    const mod_tests = b.addTest(.{ .root_module = mod });
-    const exe_tests = b.addTest(.{ .root_module = exe.root_module });
-    const test_step = b.step("test", "Run tests");
-    test_step.dependOn(&b.addRunArtifact(mod_tests).step);
-    test_step.dependOn(&b.addRunArtifact(exe_tests).step);
+    // Property and fuzz tests exercise the public API; minish is only linked here.
+    const minish = b.dependency("minish", .{ .target = target, .optimize = optimize });
+    const api_tests = b.addTest(.{
+        .name = "api_tests",
+        .use_llvm = true, // the self-hosted backend has no fuzzing instrumentation
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/greet.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "template", .module = mod },
+                .{ .name = "minish", .module = minish.module("minish") },
+            },
+        }),
+    });
+
+    const mutation = b.createModule(.{
+        .root_source_file = b.path("tools/mutation.zig"),
+        .target = b.graph.host,
+    });
+
+    // check compiles every test without running it; test also runs them.
+    const check_step = b.step("check", "Compile the app and tests without running them");
+    const test_step = b.step("test", "Run unit, property and fuzz tests (add --fuzz to fuzz continuously)");
+    check_step.dependOn(&exe.step);
+    for ([_]*std.Build.Step.Compile{
+        b.addTest(.{ .root_module = mod }),
+        b.addTest(.{ .root_module = exe.root_module }),
+        b.addTest(.{ .name = "mutation_tests", .root_module = mutation }),
+        api_tests,
+    }) |tests| {
+        check_step.dependOn(&tests.step);
+        test_step.dependOn(&b.addRunArtifact(tests).step);
+    }
+
+    // Mutation testing: works on a copy in .zig-cache/mutation, fails if any mutant survives.
+    const mutate = b.addRunArtifact(b.addExecutable(.{ .name = "mutation", .root_module = mutation }));
+    mutate.stdio = .inherit;
+    mutate.addFileArg(.zig_exe);
+    b.step("mutation", "Run mutation testing on src/").dependOn(&mutate.step);
+
+    // Bounded fuzzing: zig build fuzz -Dfuzz-limit=1M, fails if an input crashes a fuzz test.
+    const fuzz_limit = b.option([]const u8, "fuzz-limit", "Inputs per fuzz test (default 100K)") orelse "100K";
+    const fuzz = b.addRunArtifact(b.addExecutable(.{
+        .name = "fuzz",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/fuzz.zig"),
+            .target = b.graph.host,
+        }),
+    }));
+    fuzz.stdio = .inherit;
+    fuzz.addFileArg(.zig_exe);
+    fuzz.addArg(fuzz_limit);
+    b.step("fuzz", "Fuzz for a limited number of inputs").dependOn(&fuzz.step);
 
     // Coverage via kcov: zig build coverage → zig-out/coverage/index.html, fails below -Dcoverage-min.
     // kcov needs LLVM-emitted DWARF, so build a dedicated test binary with the LLVM backend.

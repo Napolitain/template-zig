@@ -47,3 +47,24 @@ files = '\.(zig|zon)$'
 pass_filenames = false
 stages = ["pre-push"]
 priority = 10
+
+# manual: prek run --hook-stage manual zig-mutation --all-files (or zig-fuzz)
+# Gates live in tools/ and run through build.zig.
+
+[[repos.hooks]]
+id = "zig-mutation"
+name = "zig build mutation"
+language = "system"
+entry = "zig build mutation"
+files = '\.(zig|zon)$'
+pass_filenames = false
+stages = ["manual"]
+
+[[repos.hooks]]
+id = "zig-fuzz"
+name = "zig build fuzz"
+language = "system"
+entry = "zig build fuzz"
+files = '\.(zig|zon)$'
+pass_filenames = false
+stages = ["manual"]

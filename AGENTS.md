@@ -122,13 +122,16 @@ Run commands from this repository's root. Use the Zig version requirement in
 prek run -a
 prek run -a --hook-stage pre-push
 zig build -Doptimize=fast
+prek run -a --hook-stage manual    # mutation testing and bounded fuzzing
 ```
 
 Use `zig build test` for focused iteration. Hooks run `zig fmt`, `zig build`
 and `zig build test coverage`. The kcov coverage gate requires Linux and enforces
 80% line coverage for library tests; state that platform limitation when working
 elsewhere. Keep reusable code in `src/root.zig` and the executable in
-`src/main.zig`. Preserve the coverage check in `tools/coverage_check.zig`.
+`src/main.zig`. Put property (Minish) and fuzz (`std.testing.fuzz`) tests in `tests/`.
+Preserve the gates in `tools/`: `coverage_check.zig`, `fuzz.zig` and `mutation.zig`.
+Use `mutation: skip` only for mutants that cannot change behavior.
 
 ## Template Performance Guidance
 

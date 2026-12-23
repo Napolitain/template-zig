@@ -1,0 +1,23 @@
+name: Mutation and fuzzing
+
+on:
+    workflow_dispatch:
+    schedule:
+        - cron: "0 4 * * 1"
+
+jobs:
+    manual-hooks:
+        strategy:
+            fail-fast: false
+            matrix:
+                hook: [zig-mutation, zig-fuzz]
+        runs-on: ubuntu-26.04
+        steps:
+            - uses: actions/checkout@v7.0.1
+
+            # Uses minimum_zig_version from build.zig.zon.
+            - uses: mlugg/setup-zig@v2.2.1
+
+            - uses: j178/prek-action@v3.0.0
+              with:
+                  extra-args: --all-files --hook-stage manual ${{ matrix.hook }}
