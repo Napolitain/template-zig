@@ -22,7 +22,8 @@ pub fn build(b: *std.Build) void {
             .imports = &.{.{ .name = "template", .module = mod }},
         }),
     });
-    if (release) exe.lto = .full;
+    // LTO needs LLD, which cannot link Mach-O.
+    if (release and target.result.ofmt != .macho) exe.lto = .full;
     b.installArtifact(exe);
 
     const run_cmd = b.addRunArtifact(exe);

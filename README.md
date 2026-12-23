@@ -14,7 +14,7 @@ tools/          build helpers (coverage check)
 prek install                         # install pre-commit + pre-push hooks
 zig build run
 zig build test
-zig build -Doptimize=fast            # full LTO, stripped
+zig build -Doptimize=fast            # stripped, full LTO (no LTO on macOS)
 zig build coverage                   # kcov → zig-out/coverage/index.html, fails below 80%
 prek run -a                          # pre-commit hooks
 prek run -a --hook-stage pre-push    # pre-push hooks
@@ -23,7 +23,7 @@ prek run -a --hook-stage pre-push    # pre-push hooks
 - pre-commit: `zig fmt`, `zig build`
 - pre-push: `zig build test coverage` (tests + coverage gate)
 
-Opinionated defaults: native CPU target, release builds use full LTO and are stripped.
+Opinionated defaults: native CPU target, release builds are stripped and use full LTO, except on macOS: Zig's LTO needs LLD, which cannot link Mach-O.
 
 Requires Zig 0.17.1 or later (`minimum_zig_version` in `build.zig.zon`). Zig 0.17 renamed the optimize modes to `debug`, `safe`, `fast` and `small`.
 

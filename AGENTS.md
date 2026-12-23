@@ -132,7 +132,7 @@ elsewhere. Keep reusable code in `src/root.zig` and the executable in
 
 ## Template Performance Guidance
 
-Measure the existing `fast` build with full LTO and stripping, and verify its
+Measure the existing `fast` build with stripping and full LTO (no LTO on macOS), and verify its
 correctness as well as the debug tests. Account for native CPU targeting when
 distributing binaries. This template exposes no supported Zig-source PGO,
 AutoFDO or Propeller workflow. Do not infer support from LLVM backend options,
