@@ -14,7 +14,7 @@ tools/          build helpers (coverage check)
 prek install                         # install pre-commit + pre-push hooks
 zig build run
 zig build test
-zig build -Doptimize=ReleaseFast     # full LTO, stripped
+zig build -Doptimize=fast            # full LTO, stripped
 zig build coverage                   # kcov → zig-out/coverage/index.html, fails below 80%
 prek run -a                          # pre-commit hooks
 prek run -a --hook-stage pre-push    # pre-push hooks
@@ -24,6 +24,8 @@ prek run -a --hook-stage pre-push    # pre-push hooks
 - pre-push: `zig build test coverage` (tests + coverage gate)
 
 Opinionated defaults: native CPU target, release builds use full LTO and are stripped.
+
+Requires Zig 0.17.1 or later (`minimum_zig_version` in `build.zig.zon`). Zig 0.17 renamed the optimize modes to `debug`, `safe`, `fast` and `small`.
 
 ## Optional Nix shell
 
@@ -50,13 +52,13 @@ requires Linux; building and running tests also work on macOS.
 
 ## Profile-guided optimization
 
-No supported PGO workflow is exposed for Zig sources by this template's Zig 0.16
+No supported PGO workflow is exposed for Zig sources by this template's Zig 0.17
 CLI/build API. Instrumentation generate/use, sampling/AutoFDO and Propeller-style
 layout/relinking are therefore not supplied. `zig build-exe --help` exposes LLVM
 backend and LTO switches, but that does not imply profile generation or consumption.
 Clang flags accepted by `zig cc` for C/C++ do not enable PGO for `src/*.zig`.
 
-Continue using `zig build -Doptimize=ReleaseFast`. Measure realistic workloads
+Continue using `zig build -Doptimize=fast`. Measure realistic workloads
 with repeated runs before changing optimization settings. kcov measures test
 coverage; its output is not an optimization profile. Reassess support when changing
 Zig versions against the [Zig source and build API](https://github.com/ziglang/zig).

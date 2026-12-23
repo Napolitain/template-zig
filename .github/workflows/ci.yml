@@ -24,4 +24,4 @@ jobs:
               run: prek run --show-diff-on-failure --all-files --hook-stage pre-push
 
             - name: Release build
-              run: zig build -Doptimize=ReleaseFast
+              run: zig build -Doptimize=fast

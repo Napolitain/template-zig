@@ -121,7 +121,7 @@ Run commands from this repository's root. Use the Zig version requirement in
 ```sh
 prek run -a
 prek run -a --hook-stage pre-push
-zig build -Doptimize=ReleaseFast
+zig build -Doptimize=fast
 ```
 
 Use `zig build test` for focused iteration. Hooks run `zig fmt`, `zig build`
@@ -132,7 +132,7 @@ elsewhere. Keep reusable code in `src/root.zig` and the executable in
 
 ## Template Performance Guidance
 
-Measure the existing ReleaseFast build with full LTO and stripping, and verify its
+Measure the existing `fast` build with full LTO and stripping, and verify its
 correctness as well as the debug tests. Account for native CPU targeting when
 distributing binaries. This template exposes no supported Zig-source PGO,
 AutoFDO or Propeller workflow. Do not infer support from LLVM backend options,

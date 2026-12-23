@@ -4,7 +4,7 @@ pub fn build(b: *std.Build) void {
     // Target defaults to the host CPU (native).
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    const release = optimize != .Debug;
+    const release = optimize != .debug;
 
     const mod = b.addModule("template", .{
         .root_source_file = b.path("src/root.zig"),
@@ -27,7 +27,7 @@ pub fn build(b: *std.Build) void {
 
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
-    if (b.args) |args| run_cmd.addArgs(args);
+    run_cmd.addPassthruArgs();
     b.step("run", "Run the app").dependOn(&run_cmd.step);
 
     const mod_tests = b.addTest(.{ .root_module = mod });
