@@ -1,6 +1,8 @@
 # template-zig
 
 See [AGENTS.md](AGENTS.md) for the working, verification, performance and commit policies.
+Project records: [decisions](docs/decisions.md), [architecture](docs/architecture.html) and
+[security](docs/security.html). GitHub shows the HTML pages as source; open them from a checkout.
 
 Minimal Zig template, hooks via [prek](https://prek.j178.dev).
 

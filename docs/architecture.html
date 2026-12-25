@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Architecture – Zig template</title>
+        <link rel="stylesheet" href="assets/docs.css" />
+        <script defer src="assets/diagram.js"></script>
+    </head>
+    <body>
+        <nav aria-label="Project records">
+            <a href="architecture.html" aria-current="page">Architecture</a
+            ><a href="security.html">Security</a><a href="decisions.md">Decisions</a
+            ><a href="../README.md">README</a>
+        </nav>
+        <main>
+            <div class="prose">
+                <h1>Architecture</h1>
+                <p>
+                    How this project is built and how data moves through it. The program is a small
+                    greeting for now; replace the first diagram as the project grows.
+                </p>
+                <p>
+                    Reasons for design choices belong in <a href="decisions.md">decisions.md</a>.
+                    Refer to them here by ID, for example D-001. Trust boundaries are in
+                    <a href="security.html">security.html</a>.
+                </p>
+            </div>
+            <section class="diagram" aria-labelledby="system">
+                <h2 id="system">System</h2>
+                <p>What runs, and what tests it.</p>
+                <script type="application/json">
+                    {
+                        "nodes": [
+                            {
+                                "id": "user",
+                                "label": "User",
+                                "column": 1,
+                                "row": 1,
+                                "kind": "actor",
+                                "detail": "Whoever runs the program."
+                            },
+                            {
+                                "id": "main",
+                                "label": "src/main.zig",
+                                "column": 2,
+                                "row": 1,
+                                "kind": "code",
+                                "detail": "Entry point. Keep it thin: behaviour belongs in the library."
+                            },
+                            {
+                                "id": "core",
+                                "label": "template.greet",
+                                "column": 3,
+                                "row": 1,
+                                "kind": "code",
+                                "detail": "Library function: src/root.zig. It writes to the writer it is given."
+                            },
+                            {
+                                "id": "out",
+                                "label": "stdout",
+                                "column": 1,
+                                "row": 2,
+                                "kind": "external",
+                                "detail": "Process output through a 1024-byte buffer."
+                            },
+                            {
+                                "id": "dev",
+                                "label": "Developer",
+                                "column": 1,
+                                "row": 3,
+                                "kind": "actor",
+                                "detail": "Runs the checks locally. CI runs them too."
+                            },
+                            {
+                                "id": "test",
+                                "label": "Property and fuzz tests",
+                                "column": 3,
+                                "row": 3,
+                                "kind": "gate",
+                                "detail": "tests/greet.zig (Minish and std.testing.fuzz) and the unit test in src/root.zig."
+                            }
+                        ],
+                        "groups": [
+                            {
+                                "label": "Program",
+                                "nodes": ["main", "core"]
+                            }
+                        ],
+                        "flows": [
+                            {
+                                "id": "full",
+                                "label": "Full flow",
+                                "include": ["run", "test"]
+                            },
+                            {
+                                "id": "run",
+                                "label": "Run the program",
+                                "steps": [
+                                    {
+                                        "from": "user",
+                                        "to": "main",
+                                        "text": "zig build run starts the program."
+                                    },
+                                    {
+                                        "from": "main",
+                                        "to": "core",
+                                        "text": "Calls template.greet with a stdout writer and the constant \"world\"."
+                                    },
+                                    {
+                                        "from": "core",
+                                        "to": "main",
+                                        "text": "Returns once the greeting is in the buffer, or passes on a write error."
+                                    },
+                                    {
+                                        "from": "main",
+                                        "to": "out",
+                                        "text": "Flushes the buffered greeting."
+                                    },
+                                    {
+                                        "from": "out",
+                                        "to": "user",
+                                        "text": "The greeting is visible."
+                                    }
+                                ]
+                            },
+                            {
+                                "id": "test",
+                                "label": "Run the tests",
+                                "steps": [
+                                    {
+                                        "from": "dev",
+                                        "to": "test",
+                                        "text": "zig build test runs unit, property and fuzz corpus tests."
+                                    },
+                                    {
+                                        "from": "test",
+                                        "to": "core",
+                                        "text": "Calls the function with fixed and generated values and checks each result."
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                </script>
+            </section>
+            <section class="diagram" aria-labelledby="delivery">
+                <h2 id="delivery">From edit to main</h2>
+                <p>What a change goes through before it is accepted.</p>
+                <script type="application/json">
+                    {
+                        "nodes": [
+                            {
+                                "id": "dev",
+                                "label": "Developer or agent",
+                                "column": 1,
+                                "row": 1,
+                                "kind": "actor",
+                                "detail": "Makes the change and records the decisions behind it."
+                            },
+                            {
+                                "id": "tree",
+                                "label": "Working tree",
+                                "column": 2,
+                                "row": 1,
+                                "kind": "store",
+                                "detail": "Your checkout: source, tests and docs."
+                            },
+                            {
+                                "id": "pre",
+                                "label": "pre-commit hooks",
+                                "column": 3,
+                                "row": 1,
+                                "kind": "gate",
+                                "detail": "File checks, then zig fmt and zig build. Set up with prek install."
+                            },
+                            {
+                                "id": "repo",
+                                "label": "Local commit",
+                                "column": 4,
+                                "row": 1,
+                                "kind": "store",
+                                "detail": "A Conventional Commit with What, Why, How and Result."
+                            },
+                            {
+                                "id": "push",
+                                "label": "pre-push hooks",
+                                "column": 4,
+                                "row": 2,
+                                "kind": "gate",
+                                "detail": "The tests with the 80% kcov line coverage gate."
+                            },
+                            {
+                                "id": "github",
+                                "label": "GitHub",
+                                "column": 3,
+                                "row": 2,
+                                "kind": "store",
+                                "detail": "The shared repository. Pushes to main and pull requests start CI."
+                            },
+                            {
+                                "id": "ci",
+                                "label": "CI hooks job",
+                                "column": 2,
+                                "row": 2,
+                                "kind": "gate",
+                                "detail": "Runs both hook stages on ubuntu-26.04."
+                            },
+                            {
+                                "id": "release",
+                                "label": "Release build",
+                                "column": 1,
+                                "row": 2,
+                                "kind": "gate",
+                                "detail": "zig build -Doptimize=fast must succeed."
+                            },
+                            {
+                                "id": "mutation",
+                                "label": "Weekly mutation run",
+                                "column": 3,
+                                "row": 3,
+                                "kind": "gate",
+                                "detail": "Mutation and fuzzing: changes the code and expects the tests to notice. Also runs on demand."
+                            }
+                        ],
+                        "groups": [
+                            {
+                                "label": "Making a commit",
+                                "nodes": ["tree", "pre", "repo"]
+                            }
+                        ],
+                        "flows": [
+                            {
+                                "id": "full",
+                                "label": "Full flow",
+                                "include": ["commit", "push", "ci"]
+                            },
+                            {
+                                "id": "commit",
+                                "label": "Commit",
+                                "steps": [
+                                    {
+                                        "from": "dev",
+                                        "to": "tree",
+                                        "text": "Edits code, tests and docs together."
+                                    },
+                                    {
+                                        "from": "tree",
+                                        "to": "pre",
+                                        "text": "git commit runs file checks, then zig fmt and zig build."
+                                    },
+                                    {
+                                        "from": "pre",
+                                        "to": "repo",
+                                        "text": "Every check passed, so the commit is created."
+                                    }
+                                ]
+                            },
+                            {
+                                "id": "push",
+                                "label": "Push",
+                                "steps": [
+                                    {
+                                        "from": "repo",
+                                        "to": "push",
+                                        "text": "git push runs: the tests with the 80% kcov line coverage gate."
+                                    },
+                                    {
+                                        "from": "push",
+                                        "to": "github",
+                                        "text": "Every check passed, so the commits are sent."
+                                    }
+                                ]
+                            },
+                            {
+                                "id": "ci",
+                                "label": "CI",
+                                "steps": [
+                                    {
+                                        "from": "github",
+                                        "to": "ci",
+                                        "text": "CI starts on pushes to main and on pull requests, and runs both hook stages again."
+                                    },
+                                    {
+                                        "from": "ci",
+                                        "to": "release",
+                                        "text": "After the hooks, CI runs zig build -Doptimize=fast."
+                                    },
+                                    {
+                                        "from": "release",
+                                        "to": "dev",
+                                        "text": "The result appears on the commit or pull request."
+                                    }
+                                ]
+                            },
+                            {
+                                "id": "fail",
+                                "label": "When a check fails",
+                                "steps": [
+                                    {
+                                        "from": "tree",
+                                        "to": "pre",
+                                        "text": "git commit starts the checks on the staged files."
+                                    },
+                                    {
+                                        "from": "pre",
+                                        "to": "tree",
+                                        "text": "A check failed or a fixer changed files. No commit is made: review, stage and try again.",
+                                        "blocked": true
+                                    },
+                                    {
+                                        "from": "repo",
+                                        "to": "push",
+                                        "text": "git push starts the slower checks."
+                                    },
+                                    {
+                                        "from": "push",
+                                        "to": "tree",
+                                        "text": "A check failed. Nothing is sent: fix the cause and commit again.",
+                                        "blocked": true
+                                    }
+                                ]
+                            },
+                            {
+                                "id": "mutation",
+                                "label": "Weekly run",
+                                "steps": [
+                                    {
+                                        "from": "github",
+                                        "to": "mutation",
+                                        "text": "Every Monday, mutation testing and fuzzing runs on main. A surviving mutant or a crash fails the workflow."
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                </script>
+            </section>
+        </main>
+    </body>
+</html>
